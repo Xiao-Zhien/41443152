@@ -1,12 +1,12 @@
 # 41443152
 
-# 多項式抽象資料型實作(Polynomial ADT implementation)
+# 多項式抽象資料型實作-含首節點環狀鏈結串列(Polynomial ADT with Circular Linked List & Header Node)
 ## 解題說明
 
 ### 問題描述
   本提要求使用C++實作一個基於陣列(Array-based)的多項是抽象資料型別(Polynomial ADT)，多項式的數學定義為：
   
-  $p(x)=a_{0}x^{e_{0}} + a_{1}x^{e_{1}} + \dots + a_{n}x^{e_{n}}$
+  $n,c_{1},e_{1},c_{2},e_{2}, ... ,c_{n},e_{n}$
 
   其中 $a_{i}$ 為非零的浮點數係數(float coefficient)， $a_{i}$ 為非負整數指數(non-negative integer exponent)
   
@@ -45,147 +45,302 @@
     
 ## 程式實作
 ```cpp
-#include<iostream>
-#include<algorithm>
-#include<cmath>
-
+#include <iostream>
+#include <cmath>
 using namespace std;
 
-class Polynomial;
-class Term {
-	friend Polynomial; // 讓 Polynomial 類別可以直接存取裡面的私有資料
-private:
-	float coef; // 這項的「係數」（例如 3x^2 裡面的 3）
-	int exp;    // 這項的「指數」（例如 3x^2 裡面的 2）
+template <class T> class ChainNode;
+template <class T> class Chain;
+template <class T> class ChainIterator;
+template <class T> class Polynomial;
+
+template <class T>
+class ChainNode {
+public:
+    T coef;
+    int exp;
+    ChainNode<T>* link;
+
+    ChainNode(T c = T(), int e = 0, ChainNode<T>* next = nullptr) {
+        coef = c;
+        exp = e;
+        link = next;
+    }
 };
-class Polynomial {
+
+template <class T>
+class Chain {
+public:
+    typedef ChainIterator<T> iterator;
+    ChainNode<T>* header;
+
+    Chain() {
+        header = new ChainNode<T>(T(), -1, nullptr);
+        header->link = header;
+    }
+
+    ~Chain() {
+        clear();
+        delete header;
+    }
+
+    void clear() {
+        ChainNode<T>* p = header->link;
+        while (p != header) {
+            ChainNode<T>* next = p->link;
+            delete p;
+            p = next;
+        }
+        header->link = header;
+    }
+
+    void insertBack(T c, int e) {
+        ChainNode<T>* last = header;
+        while (last->link != header) {
+            last = last->link;
+        }
+        ChainNode<T>* node = new ChainNode<T>(c, e, header);
+        last->link = node;
+    }
+
+    iterator Begin() const;
+    iterator End() const;
+};
+
+template <class T>
+class ChainIterator {
 private:
-	Term *termArray; // 動態陣列
-	int capacity;    // 陣列目前最大的容量
-	int terms;       // 目前多項式實際上有幾項
+    ChainNode<T>* curr;
 
 public:
-	Polynomial() :capacity(2), terms(0) {
-		termArray = new Term[capacity];
-	}
-	void newTerm(const float theCoef, const int theExp);
-	int getTerms() const { return terms; }         
-	float getCoef(int i) const { return termArray[i].coef; } 
-	int getExp(int i) const { return termArray[i].exp; }     
-	void reset() { terms = 0; }                      
-	Polynomial Add(Polynomial poly) {
-		Polynomial c; 
-		int i = 0, j = 0; 
-		while (i < terms && j < poly.terms) {
-			if (termArray[i].exp == poly.termArray[j].exp) {
-				float sum = termArray[i].coef + poly.termArray[j].coef;
-				if (sum != 0) {
-					c.newTerm(sum, termArray[i].exp);
-				}
-				i++;
-				j++;
-			} 
-			else if (termArray[i].exp < poly.termArray[j].exp) {
-				c.newTerm(poly.termArray[j].coef, poly.termArray[j].exp);
-				j++;
-			} 
-			else {
-				c.newTerm(termArray[i].coef, termArray[i].exp);
-				i++;
-			}
-		}
-		while (i < terms) {
-			c.newTerm(termArray[i].coef, termArray[i].exp);
-			i++;
-		}
-		while (j < poly.terms) {
-			c.newTerm(poly.termArray[j].coef, poly.termArray[j].exp);
-			j++;
-		}
-		return c;
-	}
-	float Eval(float f) const {
-		float ans = 0;
-		for (int i = 0; i < terms; i++) {
-			ans += termArray[i].coef * pow(f, termArray[i].exp);
-		}
-		return ans;
-	}
-	friend ostream& operator<<(ostream& os, const Polynomial& p) {
-		if (p.getTerms() == 0) {
-			os << "0"; 
-			return os;
-		}
-		for (int i = 0; i < p.getTerms(); i++) {
-			float c = p.getCoef(i);
-			int e = p.getExp(i);
-			if (i > 0 && c > 0) {
-				os << " + ";
-			} else if (c < 0) {
-				os << " - ";
-			} else if (i > 0) {
-				os << " ";
-			}
-			float absC = abs(c); 
-			if (absC != 1 || e == 0) {
-				os << absC; 
-			}
-			if (e > 0) {
-				os << "x";
-				if (e > 1) {
-					os << "^" << e; 
-				}
-			}
-		}
-		return os;
-	}
-	friend istream& operator>>(istream& is, Polynomial& p) {
-		p.reset(); 
-		int n;
-		cout << "多項式有幾項？: ";
-		is >> n;
-		cout << "輸入每一項的(係數 指數)：\n";
-		for (int i = 0; i < n; i++) {
-			float c;
-			int e;
-			cout << "第 " << i + 1 << " 項: ";
-			is >> c >> e;
-			p.newTerm(c, e); 
-		}
-		return is;
-	};
+    ChainIterator(ChainNode<T>* p = nullptr) {
+        curr = p;
+    }
+
+    ChainNode<T>& operator*() const {
+        return *curr;
+    }
+
+    ChainNode<T>* operator->() const {
+        return curr;
+    }
+
+    ChainIterator<T>& operator++() {
+        curr = curr->link;
+        return *this;
+    }
+
+    ChainIterator<T> operator++(int) {
+        ChainIterator<T> temp = *this;
+        curr = curr->link;
+        return temp;
+    }
+
+    bool operator==(const ChainIterator<T>& rhs) const {
+        return curr == rhs.curr;
+    }
+
+    bool operator!=(const ChainIterator<T>& rhs) const {
+        return curr != rhs.curr;
+    }
 };
-void Polynomial::newTerm(const float theCoef, const int theExp)
-{
-	if (theCoef == 0) return; 
-	if (terms == capacity)
-	{
-		capacity *= 2; 
-		Term* temp = new Term[capacity];
-		copy(termArray, termArray + terms, temp); 
-		delete[] termArray; 
-		termArray = temp;
-	}
-	termArray[terms].coef = theCoef;
-	termArray[terms++].exp = theExp;
+
+template <class T>
+typename Chain<T>::iterator Chain<T>::Begin() const {
+    return iterator(header->link);
 }
-int main()
-{
-	Polynomial p1, p2; 
-	cout << "建立A(x)" << endl;
-	cin >> p1; 
-	cout << "\n建立B(x)" << endl;
-	cin >> p2;
-	cout << "\n運算結果" << endl;
-	cout << "A(x) = " << p1 << endl;
-	cout << "B(x) = " << p2 << endl;
-	Polynomial pSum = p1.Add(p2);
-	cout << "A(x) + B(x) = " << pSum << endl;
-	float xVal;
-	cout << "\n請輸入x來計算A(x)+B(x)的值: ";
-	cin >> xVal;
-	cout << "A(" << xVal << ")+B(" << xVal << ") = " << pSum.Eval(xVal) << endl;
-	return 0;
+
+template <class T>
+typename Chain<T>::iterator Chain<T>::End() const {
+    return iterator(header);
+}
+
+template <class T>
+class Polynomial {
+private:
+    Chain<T> poly;
+
+    void addTerm(T c, int e) {
+        if (c != 0) {
+            poly.insertBack(c, e);
+        }
+    }
+
+    void copyFrom(const Polynomial<T>& a) {
+        poly.clear();
+        poly.header->coef = T();
+        poly.header->exp = -1;
+        for (typename Chain<T>::iterator it = a.poly.Begin(); it != a.poly.End(); ++it) {
+            addTerm(it->coef, it->exp);
+        }
+    }
+
+public:
+    Polynomial() {
+        poly.header->coef = T();
+        poly.header->exp = -1;
+    }
+
+    Polynomial(const Polynomial<T>& a) {
+        poly.header->coef = T();
+        poly.header->exp = -1;
+        copyFrom(a);
+    }
+
+    ~Polynomial() {
+        poly.clear();
+    }
+
+    const Polynomial<T>& operator=(const Polynomial<T>& a) {
+        if (this != &a) {
+            copyFrom(a);
+        }
+        return *this;
+    }
+
+    Polynomial<T> operator+(const Polynomial<T>& b) const {
+        Polynomial<T> res;
+        typename Chain<T>::iterator aIt = poly.Begin();
+        typename Chain<T>::iterator bIt = b.poly.Begin();
+
+        while (aIt != poly.End() || bIt != b.poly.End()) {
+            if (aIt->exp == bIt->exp) {
+                res.addTerm(aIt->coef + bIt->coef, aIt->exp);
+                ++aIt;
+                ++bIt;
+            } else if (aIt->exp > bIt->exp) {
+                res.addTerm(aIt->coef, aIt->exp);
+                ++aIt;
+            } else {
+                res.addTerm(bIt->coef, bIt->exp);
+                ++bIt;
+            }
+        }
+        return res;
+    }
+
+    Polynomial<T> operator-(const Polynomial<T>& b) const {
+        Polynomial<T> res;
+        typename Chain<T>::iterator aIt = poly.Begin();
+        typename Chain<T>::iterator bIt = b.poly.Begin();
+
+        while (aIt != poly.End() || bIt != b.poly.End()) {
+            if (aIt->exp == bIt->exp) {
+                res.addTerm(aIt->coef - bIt->coef, aIt->exp);
+                ++aIt;
+                ++bIt;
+            } else if (aIt->exp > bIt->exp) {
+                res.addTerm(aIt->coef, aIt->exp);
+                ++aIt;
+            } else {
+                res.addTerm(-(bIt->coef), bIt->exp);
+                ++bIt;
+            }
+        }
+        return res;
+    }
+
+    Polynomial<T> operator*(const Polynomial<T>& b) const {
+        Polynomial<T> res;
+        for (typename Chain<T>::iterator aIt = poly.Begin(); aIt != poly.End(); ++aIt) {
+            Polynomial<T> temp;
+            for (typename Chain<T>::iterator bIt = b.poly.Begin(); bIt != b.poly.End(); ++bIt) {
+                temp.addTerm(aIt->coef * bIt->coef, aIt->exp + bIt->exp);
+            }
+            res = res + temp;
+        }
+        return res;
+    }
+
+    float Evaluate(float x) const {
+        float sum = 0.0f;
+        for (typename Chain<T>::iterator it = poly.Begin(); it != poly.End(); ++it) {
+            sum += static_cast<float>(it->coef) * pow(x, it->exp);
+        }
+        return sum;
+    }
+
+    void readFrom(istream& is) {
+        poly.clear();
+        poly.header->coef = T();
+        poly.header->exp = -1;
+
+        int n;
+        if (!(is >> n)) return;
+        for (int i = 0; i < n; i++) {
+            T c;
+            int e;
+            is >> c >> e;
+            addTerm(c, e);
+        }
+    }
+
+    void writeTo(ostream& os) const {
+        int count = 0;
+        for (typename Chain<T>::iterator it = poly.Begin(); it != poly.End(); ++it) {
+            count++;
+        }
+
+        os << count;
+        for (typename Chain<T>::iterator it = poly.Begin(); it != poly.End(); ++it) {
+            os << " " << it->coef << " " << it->exp;
+        }
+    }
+};
+
+template <class T>
+istream& operator>>(istream& is, Polynomial<T>& x) {
+    x.readFrom(is);
+    return is;
+}
+
+template <class T>
+ostream& operator<<(ostream& os, const Polynomial<T>& x) {
+    x.writeTo(os);
+    return os;
+}
+
+int main() {
+    Chain<int> demo;
+    demo.insertBack(10, 2);
+    demo.insertBack(20, 1);
+    Chain<int>::iterator xHere = demo.Begin();
+    Chain<int>::iterator xEnd = demo.End();
+    while (xHere != xEnd) {
+        cout << xHere->coef << "^" << xHere->exp << " ";
+        ++xHere;
+    }
+    cout << "\n";
+
+    Polynomial<int> p1, p2;
+    cout << "輸入 p1 (n c1 e1 c2 e2 ...): ";
+    cin >> p1;
+    cout << "輸入 p2 (n c1 e1 c2 e2 ...): ";
+    cin >> p2;
+
+    cout << "p1 = " << p1 << "\n";
+    cout << "p2 = " << p2 << "\n";
+
+    Polynomial<int> sum = p1 + p2;
+    Polynomial<int> diff = p1 - p2;
+    Polynomial<int> prod = p1 * p2;
+
+    cout << "p1 + p2 = " << sum << "\n";
+    cout << "p1 - p2 = " << diff << "\n";
+    cout << "p1 * p2 = " << prod << "\n";
+
+    float x;
+    cout << "輸入 x 值計算 p1(x): ";
+    cin >> x;
+    cout << "p1(" << x << ") = " << p1.Evaluate(x) << "\n";
+
+    Polynomial<int> pCopy(p1);
+    Polynomial<int> pAssign;
+    pAssign = p2;
+    cout << "copy of p1 = " << pCopy << "\n";
+    cout << "assigned p2 = " << pAssign << "\n";
+
+    return 0;
 }
 ```
 ## 效能分析
