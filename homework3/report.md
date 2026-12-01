@@ -8,7 +8,7 @@
   
   $n,c_{1},e_{1},c_{2},e_{2}, ... ,c_{n},e_{n}$
 
-  其中 $a_{i}$ 為非零的浮點數係數(float coefficient)， $a_{i}$ 為非負整數指數(non-negative integer exponent)
+  其中n為項數，$c_{i}$為第i項的整數係數，$e_{i}$為第i項的係數，且指數滿足嚴格遞減順序$e_{1}>e_{2}>...>e_{n}$
   
   題目要求：
   
