@@ -349,16 +349,16 @@ int main() {
 
 ### 空間複雜度
 - 內部儲存： $O(n)$ ，其中n為多項式的非零項個數。
-- Add運算輔助空間： $O(m+n)$ ，用於建立結果多項式c的動態陣列空間。
+- 加減乘輔助空間： $O(m+n)$ 或 $O(mn)$ ，視運算結果的非零項而定。
 
 ## 測試與驗證
 
-<img width="359" height="327" alt="螢幕擷取畫面 2026-11-04 124431" src="https://github.com/user-attachments/assets/77bddb3d-e332-4a18-9e48-ba5f312534bd" />
+<img width="344" height="206" alt="image" src="https://github.com/user-attachments/assets/69722d9e-9531-4dbd-9a2a-79e43758f5c2" />
 
 ## 申論及開發報告
 
-1.使用到動態陣列擴充：多項式在輸入前無法預估項數大小，若寫死固定長度會浪費記憶體或造成溢位。採用倍數擴充策略（Capacity Doubling）可以在空間利用率與複製時間之間達到最佳平衡。
+1.使用含 Header Node 的環狀鏈結串列：與動態陣列相比，環狀鏈結串列在插入節點時不需要整塊搬移陣列或倍增複製；加上 header 節點並將其 exp 設為 -1，能統一空串列與非空串列的邊界處理，在加減法比對指數時也可簡化終止判斷。
 
-2.遇到的問題：在封裝 Term 與 Polynomial 時，若將 Term 的成員 coef 與 exp 設為 private，當我在外部編寫 operator<< 輸出運算子試圖直接印出 p.termArray[i].coef 時，編譯器會報錯，說該私有成員無法存取。
+2.動態記憶體管理與深層拷貝：因為節點皆以 new 配置，在複製建構子與指派運算子中必須執行深層拷貝（Deep Copy），並於 operator= 中檢查自我指派（this != &a）與先清除舊節點，避免懸置指標或記憶體洩漏；解構子則負責釋放所有節點。
 
-3.解決方法：在 Polynomial 中撰寫公開的 Getter 函式，讓外部的輸出函數透過公開介面安全地取得資料，維持物件導向封裝性。
+3.實作細節與編譯注意事項：題目原稿中 operator= 尾端誤植了 const，在 C++ 中賦值運算子會修改 *this，因此需移除尾端 const 才能正常修改自身內容；此外，在部分 MinGW/GCC 版本中，若在類別內混用多層 friend 樣板宣告，偶爾會觸發編譯器內部錯誤，改以公開介面與輔助函式配合外部 operator>> / operator<< 可維持功能完整且建置穩定。
