@@ -10,11 +10,11 @@
   
   1.輸入與輸出運算子多載(operator>>、operator<<)。
   
-  2.複製建構子(Copy Constructor)、指派建構子(Assignment Operator)與解構子(Destructor)。
+  2.複製建構子(Copy Constructor)、指派運算子(Assignment Operator)與解構子(Destructor)。
   
-  3.多項式加法、減法與乘法。
+  3.矩陣加法(operator+)、減法(operator-)與乘法(operator*)。
   
-  4.代入求值。
+  4.矩陣轉置(Transpose())。
 
 ### 解題策略
   1.節點與環狀串列結構(ChainNode、Chain、ChaonIterator)：
