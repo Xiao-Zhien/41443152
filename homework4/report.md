@@ -17,23 +17,23 @@
   4.矩陣轉置(Transpose())。
 
 ### 解題策略
-  1.節點與環狀串列結構(ChainNode、Chain、ChaonIterator)：
+  1.節點與雙向環狀串列結構(MatrixNode、Matrix)：
   
-  - 每個節點包含coef、exp、link三個資料成員。
+  - 每個節點包含row、col、value以及兩個指標right(列優先)、down(行優先)。
     
-  - Chain建立一個首節點，exp設為-1作為終止哨兵，初始時header->link指向自己形成空環，新增節點時接在尾端並指回header。
+  - Matrix 建立一個共用標頭節點 head ，以 head->row 儲存總列數 、 head->col 儲存總行數 、 head->value 儲存非零項個數。初始時head->right與head->down皆指向自己形成空環。
   
-  - ChainIterator 提供 Begin()、End()、*、->、++、==、!= 介面，讓走訪環狀串列更直覺。
+  - 新增非零元素時，透過Insert(r,c,v)同時維持right與down兩條環狀串列的順序。
   
   2.多項式加減乘與求值：
 
-  - 係數為 0 的項不存入串列，避免產生零項。
+  - 數值為 0 的項不存入串列，避免浪費空間。
 
-  - 加法與減法利用雙迭代器同步掃描兩個已按指數遞減排序的環狀串列，指數相同時係數相加或相減（相消為 0 則略過），指數較大者優先放入結果；遇到 header（exp = -1）時另一邊剩餘項會自然接續完成。
+  - 加法與減法共用 AddSub(b, sign)（sign = 1 為加法、sign = -1 為減法），利用雙指標同步掃描兩個已按 (row, col) 排序的 right 環狀串列；同位置時相加或相減（若結果為 0 則自動略過）。
     
-  - 乘法透過雙層迭代器逐項相乘（係數相乘、指數相加），再累加合併同類項。
+  - 乘法先檢查維度是否相容（A 的行數等於 B 的列數），接著逐一抓出 A 的同一列區段（沿 right）與 B 的同一行區段（沿 down），用雙指標比對索引計算內積，非零結果再插入新矩陣。。
 
-  - Evaluate(float x) 走訪每一項計算 coef * pow(x, exp) 並加總回傳。
+  - Transpose() 走訪所有非零節點，將 (row, col) 對調為 (col, row) 後插入新矩陣。。
   
 ## 程式實作
 ```cpp
