@@ -38,314 +38,217 @@
 ## 程式實作
 ```cpp
 #include <iostream>
-#include <cmath>
 using namespace std;
 
-template <class T> class ChainNode;
-template <class T> class Chain;
-template <class T> class ChainIterator;
-template <class T> class Polynomial;
-
-template <class T>
-class ChainNode {
-public:
-    T coef;
-    int exp;
-    ChainNode<T>* link;
-
-    ChainNode(T c = T(), int e = 0, ChainNode<T>* next = nullptr) {
-        coef = c;
-        exp = e;
-        link = next;
+// 節點：right 串成列環狀串列，down 串成行環狀串列
+struct MatrixNode {
+    int row, col, value;
+    MatrixNode *right, *down;
+    MatrixNode(int r = 0, int c = 0, int v = 0) {
+        row = r; col = c; value = v;
+        right = this; down = this;
     }
 };
 
-template <class T>
-class Chain {
-public:
-    typedef ChainIterator<T> iterator;
-    ChainNode<T>* header;
-
-    Chain() {
-        header = new ChainNode<T>(T(), -1, nullptr);
-        header->link = header;
-    }
-
-    ~Chain() {
-        clear();
-        delete header;
-    }
-
-    void clear() {
-        ChainNode<T>* p = header->link;
-        while (p != header) {
-            ChainNode<T>* next = p->link;
-            delete p;
-            p = next;
-        }
-        header->link = header;
-    }
-
-    void insertBack(T c, int e) {
-        ChainNode<T>* last = header;
-        while (last->link != header) {
-            last = last->link;
-        }
-        ChainNode<T>* node = new ChainNode<T>(c, e, header);
-        last->link = node;
-    }
-
-    iterator Begin() const;
-    iterator End() const;
-};
-
-template <class T>
-class ChainIterator {
+class Matrix {
 private:
-    ChainNode<T>* curr;
+    MatrixNode* head; // 共用標頭：row=總列數, col=總行數, value=非零項數
+
+    void Clear() {
+        MatrixNode* cur = head->right;
+        while (cur != head) {
+            MatrixNode* next = cur->right;
+            delete cur;
+            cur = next;
+        }
+        head->right = head;
+        head->down = head;
+        head->value = 0;
+    }
+
+    // 依 (row, col) 順序接進 right 與 down 兩個環狀串列
+    void Insert(int r, int c, int v) {
+        if (v == 0) return;
+        MatrixNode* node = new MatrixNode(r, c, v);
+
+        // 接 right（列優先）
+        MatrixNode* rp = head;
+        while (rp->right != head &&
+               (rp->right->row < r || (rp->right->row == r && rp->right->col < c))) {
+            rp = rp->right;
+        }
+        node->right = rp->right;
+        rp->right = node;
+
+        // 接 down（行優先）
+        MatrixNode* cp = head;
+        while (cp->down != head &&
+               (cp->down->col < c || (cp->down->col == c && cp->down->row < r))) {
+            cp = cp->down;
+        }
+        node->down = cp->down;
+        cp->down = node;
+
+        head->value++;
+    }
+
+    // 共用加減法：sign = 1 為加法，sign = -1 為減法
+    Matrix AddSub(const Matrix& b, int sign) const {
+        if (head->row != b.head->row || head->col != b.head->col) {
+            cout << "[錯誤] 維度不合，無法運算\n";
+            return Matrix(0, 0);
+        }
+        Matrix ans(head->row, head->col);
+        MatrixNode* pa = head->right;
+        MatrixNode* pb = b.head->right;
+
+        while (pa != head && pb != b.head) {
+            if (pa->row < pb->row || (pa->row == pb->row && pa->col < pb->col)) {
+                ans.Insert(pa->row, pa->col, pa->value);
+                pa = pa->right;
+            } else if (pb->row < pa->row || (pb->row == pa->row && pb->col < pa->col)) {
+                ans.Insert(pb->row, pb->col, sign * pb->value);
+                pb = pb->right;
+            } else {
+                ans.Insert(pa->row, pa->col, pa->value + sign * pb->value);
+                pa = pa->right;
+                pb = pb->right;
+            }
+        }
+        while (pa != head) { ans.Insert(pa->row, pa->col, pa->value); pa = pa->right; }
+        while (pb != b.head) { ans.Insert(pb->row, pb->col, sign * pb->value); pb = pb->right; }
+        return ans;
+    }
 
 public:
-    ChainIterator(ChainNode<T>* p = nullptr) {
-        curr = p;
+    Matrix(int r = 0, int c = 0) { head = new MatrixNode(r, c, 0); }
+
+    // (c) Copy Constructor
+    Matrix(const Matrix& a) {
+        head = new MatrixNode(a.head->row, a.head->col, 0);
+        for (MatrixNode* cur = a.head->right; cur != a.head; cur = cur->right)
+            Insert(cur->row, cur->col, cur->value);
     }
 
-    ChainNode<T>& operator*() const {
-        return *curr;
-    }
-
-    ChainNode<T>* operator->() const {
-        return curr;
-    }
-
-    ChainIterator<T>& operator++() {
-        curr = curr->link;
+    // (d) Assignment Operator
+    Matrix& operator=(const Matrix& a) {
+        if (this == &a) return *this;
+        Clear();
+        head->row = a.head->row;
+        head->col = a.head->col;
+        for (MatrixNode* cur = a.head->right; cur != a.head; cur = cur->right)
+            Insert(cur->row, cur->col, cur->value);
         return *this;
     }
 
-    ChainIterator<T> operator++(int) {
-        ChainIterator<T> temp = *this;
-        curr = curr->link;
-        return temp;
+    // (e) Destructor
+    ~Matrix() { Clear(); delete head; }
+
+    // (a) 讓使用者輸入：總列數 總行數 非零個數，再依序輸入 (row, col, value)
+    friend istream& operator>>(istream& is, Matrix& m) {
+        int r, c, terms;
+        cout << "請輸入 總列數 總行數 非零項個數：";
+        if (!(is >> r >> c >> terms)) return is;
+        m.Clear();
+        m.head->row = r;
+        m.head->col = c;
+        for (int i = 0; i < terms; i++) {
+            int tr, tc, tv;
+            cout << "第 " << i + 1 << " 筆 (row col value)：";
+            is >> tr >> tc >> tv;
+            if (tr >= 0 && tr < r && tc >= 0 && tc < c)
+                m.Insert(tr, tc, tv);
+        }
+        return is;
     }
 
-    bool operator==(const ChainIterator<T>& rhs) const {
-        return curr == rhs.curr;
+    // (b) 依列優先印出非零項
+    friend ostream& operator<<(ostream& os, const Matrix& m) {
+        os << m.head->row << " x " << m.head->col << " (非零數: " << m.head->value << ")\n";
+        for (MatrixNode* cur = m.head->right; cur != m.head; cur = cur->right)
+            os << "(" << cur->row << ", " << cur->col << ", " << cur->value << ")\n";
+        return os;
     }
 
-    bool operator!=(const ChainIterator<T>& rhs) const {
-        return curr != rhs.curr;
+    // (f), (g)
+    Matrix operator+(const Matrix& b) const { return AddSub(b, 1); }
+    Matrix operator-(const Matrix& b) const { return AddSub(b, -1); }
+
+    // (h) 乘法：A 的每一列配 B 的每一行算內積
+    Matrix operator*(const Matrix& b) const {
+        if (head->col != b.head->row) {
+            cout << "[錯誤] A 的行數必須等於 B 的列數\n";
+            return Matrix(0, 0);
+        }
+        Matrix ans(head->row, b.head->col);
+        for (MatrixNode* ar = head->right; ar != head; ) {
+            int r = ar->row;
+            MatrixNode* arEnd = ar;
+            while (arEnd != head && arEnd->row == r) arEnd = arEnd->right;
+
+            for (MatrixNode* bc = b.head->down; bc != b.head; ) {
+                int c = bc->col;
+                MatrixNode* bcEnd = bc;
+                while (bcEnd != b.head && bcEnd->col == c) bcEnd = bcEnd->down;
+
+                int sum = 0;
+                MatrixNode *pa = ar, *pb = bc;
+                while (pa != arEnd && pb != bcEnd) {
+                    if (pa->col < pb->row) pa = pa->right;
+                    else if (pb->row < pa->col) pb = pb->down;
+                    else { sum += pa->value * pb->value; pa = pa->right; pb = pb->down; }
+                }
+                ans.Insert(r, c, sum);
+                bc = bcEnd;
+            }
+            ar = arEnd;
+        }
+        return ans;
+    }
+
+    // (i) 轉置：行列互換
+    Matrix Transpose() const {
+        Matrix ans(head->col, head->row);
+        for (MatrixNode* cur = head->right; cur != head; cur = cur->right)
+            ans.Insert(cur->col, cur->row, cur->value);
+        return ans;
     }
 };
-
-template <class T>
-typename Chain<T>::iterator Chain<T>::Begin() const {
-    return iterator(header->link);
-}
-
-template <class T>
-typename Chain<T>::iterator Chain<T>::End() const {
-    return iterator(header);
-}
-
-template <class T>
-class Polynomial {
-private:
-    Chain<T> poly;
-
-    void addTerm(T c, int e) {
-        if (c != 0) {
-            poly.insertBack(c, e);
-        }
-    }
-
-    void copyFrom(const Polynomial<T>& a) {
-        poly.clear();
-        poly.header->coef = T();
-        poly.header->exp = -1;
-        for (typename Chain<T>::iterator it = a.poly.Begin(); it != a.poly.End(); ++it) {
-            addTerm(it->coef, it->exp);
-        }
-    }
-
-public:
-    Polynomial() {
-        poly.header->coef = T();
-        poly.header->exp = -1;
-    }
-
-    Polynomial(const Polynomial<T>& a) {
-        poly.header->coef = T();
-        poly.header->exp = -1;
-        copyFrom(a);
-    }
-
-    ~Polynomial() {
-        poly.clear();
-    }
-
-    const Polynomial<T>& operator=(const Polynomial<T>& a) {
-        if (this != &a) {
-            copyFrom(a);
-        }
-        return *this;
-    }
-
-    Polynomial<T> operator+(const Polynomial<T>& b) const {
-        Polynomial<T> res;
-        typename Chain<T>::iterator aIt = poly.Begin();
-        typename Chain<T>::iterator bIt = b.poly.Begin();
-
-        while (aIt != poly.End() || bIt != b.poly.End()) {
-            if (aIt->exp == bIt->exp) {
-                res.addTerm(aIt->coef + bIt->coef, aIt->exp);
-                ++aIt;
-                ++bIt;
-            } else if (aIt->exp > bIt->exp) {
-                res.addTerm(aIt->coef, aIt->exp);
-                ++aIt;
-            } else {
-                res.addTerm(bIt->coef, bIt->exp);
-                ++bIt;
-            }
-        }
-        return res;
-    }
-
-    Polynomial<T> operator-(const Polynomial<T>& b) const {
-        Polynomial<T> res;
-        typename Chain<T>::iterator aIt = poly.Begin();
-        typename Chain<T>::iterator bIt = b.poly.Begin();
-
-        while (aIt != poly.End() || bIt != b.poly.End()) {
-            if (aIt->exp == bIt->exp) {
-                res.addTerm(aIt->coef - bIt->coef, aIt->exp);
-                ++aIt;
-                ++bIt;
-            } else if (aIt->exp > bIt->exp) {
-                res.addTerm(aIt->coef, aIt->exp);
-                ++aIt;
-            } else {
-                res.addTerm(-(bIt->coef), bIt->exp);
-                ++bIt;
-            }
-        }
-        return res;
-    }
-
-    Polynomial<T> operator*(const Polynomial<T>& b) const {
-        Polynomial<T> res;
-        for (typename Chain<T>::iterator aIt = poly.Begin(); aIt != poly.End(); ++aIt) {
-            Polynomial<T> temp;
-            for (typename Chain<T>::iterator bIt = b.poly.Begin(); bIt != b.poly.End(); ++bIt) {
-                temp.addTerm(aIt->coef * bIt->coef, aIt->exp + bIt->exp);
-            }
-            res = res + temp;
-        }
-        return res;
-    }
-
-    float Evaluate(float x) const {
-        float sum = 0.0f;
-        for (typename Chain<T>::iterator it = poly.Begin(); it != poly.End(); ++it) {
-            sum += static_cast<float>(it->coef) * pow(x, it->exp);
-        }
-        return sum;
-    }
-
-    void readFrom(istream& is) {
-        poly.clear();
-        poly.header->coef = T();
-        poly.header->exp = -1;
-
-        int n;
-        if (!(is >> n)) return;
-        for (int i = 0; i < n; i++) {
-            T c;
-            int e;
-            is >> c >> e;
-            addTerm(c, e);
-        }
-    }
-
-    void writeTo(ostream& os) const {
-        int count = 0;
-        for (typename Chain<T>::iterator it = poly.Begin(); it != poly.End(); ++it) {
-            count++;
-        }
-
-        os << count;
-        for (typename Chain<T>::iterator it = poly.Begin(); it != poly.End(); ++it) {
-            os << " " << it->coef << " " << it->exp;
-        }
-    }
-};
-
-template <class T>
-istream& operator>>(istream& is, Polynomial<T>& x) {
-    x.readFrom(is);
-    return is;
-}
-
-template <class T>
-ostream& operator<<(ostream& os, const Polynomial<T>& x) {
-    x.writeTo(os);
-    return os;
-}
 
 int main() {
-    Chain<int> demo;
-    demo.insertBack(10, 2);
-    demo.insertBack(20, 1);
-    Chain<int>::iterator xHere = demo.Begin();
-    Chain<int>::iterator xEnd = demo.End();
-    while (xHere != xEnd) {
-        cout << xHere->coef << "^" << xHere->exp << " ";
-        ++xHere;
-    }
-    cout << "\n";
+    Matrix A, B;
+    cout << "=== 輸入矩陣 A ===\n";
+    cin >> A;
+    cout << "\n=== 輸入矩陣 B ===\n";
+    cin >> B;
 
-    Polynomial<int> p1, p2;
-    cout << "輸入 p1 (n c1 e1 c2 e2 ...): ";
-    cin >> p1;
-    cout << "輸入 p2 (n c1 e1 c2 e2 ...): ";
-    cin >> p2;
+    cout << "\n--- 矩陣 A ---\n" << A;
+    cout << "\n--- 矩陣 B ---\n" << B;
+    cout << "\n--- A + B ---\n" << (A + B);
+    cout << "\n--- A - B ---\n" << (A - B);
+    cout << "\n--- A * B ---\n" << (A * B);
+    cout << "\n--- A 轉置 ---\n" << A.Transpose();
 
-    cout << "p1 = " << p1 << "\n";
-    cout << "p2 = " << p2 << "\n";
-
-    Polynomial<int> sum = p1 + p2;
-    Polynomial<int> diff = p1 - p2;
-    Polynomial<int> prod = p1 * p2;
-
-    cout << "p1 + p2 = " << sum << "\n";
-    cout << "p1 - p2 = " << diff << "\n";
-    cout << "p1 * p2 = " << prod << "\n";
-
-    float x;
-    cout << "輸入 x 值計算 p1(x): ";
-    cin >> x;
-    cout << "p1(" << x << ") = " << p1.Evaluate(x) << "\n";
-
-    Polynomial<int> pCopy(p1);
-    Polynomial<int> pAssign;
-    pAssign = p2;
-    cout << "copy of p1 = " << pCopy << "\n";
-    cout << "assigned p2 = " << pAssign << "\n";
-
+    Matrix C(A); // 複製建構子
+    Matrix D;
+    D = B;       // 指派運算子
+    cout << "\n--- 複製 A ---\n" << C;
+    cout << "\n--- 指派 B ---\n" << D;
     return 0;
 }
 ```
 ## 效能分析
 
 ### 時間複雜度
-- 加法與減法： $O(m+n)$ ，其中m與n分別代表兩個多項式的非零項數量。由於採用雙指標線性掃描合併，只需掃描兩個陣列一次。
-- 乘法：若每次逐項相乘後都呼叫一次加法合併，最壞的情況為 $O(m^2n+mn^2)$ 。
-- Eval運算： $O(n*log(exp))$ ，其中n為非零項數量，pow計算指數項需花費 $O(\log(exp))$ 的時間。
-- 複製建構子、指派運算子、輸入/輸出：皆為 $O(n)$ ，需走訪多項式每個節點。
-
+設 $t_A, t_B$ 分別代表兩個稀疏矩陣的非零項數量：
+- 輸出 (operator<<) 與解構子 (~Matrix)：$O(t)$，只需沿 right 環狀串列走訪一圈。
+- 輸入 (operator>>)、複製建構子、指派運算子：由於每次 Insert() 都會從 head 搜尋正確插入位置以同時維護 right 與 down 順序，最壞時間為 $O(t^2)$。
+- 加法與減法 (operator+ / operator-)：雙指標合併過程本身為 $O(t_A + t_B)$，加上每次 Insert() 維持雙向順序，最壞為 $O((t_A + t_B)^2)$。
+- 乘法 (operator*)：需比對 A 的每一列區段與 B 的每一行區段，最壞情況為 $O(t_A \cdot t_B)$（含插入重建串列成本）。
+- 轉置 (Transpose())：走訪所有非零項並交換 (row, col) 後重新插入，最壞為 $O(t^2)$。
 ### 空間複雜度
-- 內部儲存： $O(n)$ ，其中n為多項式的非零項個數。
-- 加減乘輔助空間： $O(m+n)$ 或 $O(mn)$ ，視運算結果的非零項而定。
+- 內部儲存：$O(t)$，只儲存非零元素與 1 個共用標頭節點，相較於為每一列與每一行建立表頭陣列（hdnode array）的表示法更省記憶體。
+- 加減乘與轉置輔助空間：$O(t_A + t_B)$ 或 $O(t_A \cdot t_B)$，視運算結果的非零項數量而定。
 
 ## 測試與驗證
 
