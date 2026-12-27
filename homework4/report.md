@@ -253,7 +253,9 @@ int main() {
 ## 測試與驗證
 
 <img width="328" height="929" alt="image" src="https://github.com/user-attachments/assets/69bcc5d0-7845-4bec-af5c-b6fb2a38b811" />
-<img width="136" height="126" alt="image" src="https://github.com/user-attachments/assets/b7659e3d-44fa-433c-944c-604516399b5d" />
+
+<img width="159" height="91" alt="image" src="https://github.com/user-attachments/assets/45238735-c50f-477c-9001-cde7aa6c1e9e" />
+
 
 
 ## 申論及開發報告
