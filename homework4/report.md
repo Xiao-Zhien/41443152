@@ -1,14 +1,10 @@
 # 41443152
 
-# 多項式抽象資料型實作-含首節點環狀鏈結串列(Polynomial ADT with Circular Linked List & Header Node)
+# 稀疏矩陣抽象資料型實作-雙向環狀鏈結串列(Sparse Matrix with Circular Linked List)
 ## 解題說明
 
 ### 問題描述
-  本提要求使用C++實作一個Polynomial類別，以含首節點(header Node)的環狀鏈結串列來表示與運算整數係數的單變數多項式，多項式的外部輸入與輸出格式固定為整數序列：
-  
-  $n,c_{1},e_{1},c_{2},e_{2}, ... ,c_{n},e_{n}$
-
-  其中n為項數， $c_{i}$ 為第i項的整數係數， $e_{i}$ 為第i項的係數，且指數滿足嚴格遞減順序 $e_{1}>e_{2}>...>e_{n}$
+  本提要求使用C++實作一個 Matrix 類別，以含共同標頭節點(header node)的雙向環狀鏈結串列(同時串接列優先 right 與行優先 down )來表示與運算稀疏矩陣。外部輸入格式為先輸入總列數、總行數與非零項個數，再逐筆輸入非零三元組(row,col,value)。
   
   題目要求：
   
