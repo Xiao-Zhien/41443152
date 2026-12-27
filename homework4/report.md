@@ -252,11 +252,8 @@ int main() {
 
 ## 測試與驗證
 
-<img width="328" height="929" alt="image" src="https://github.com/user-attachments/assets/69bcc5d0-7845-4bec-af5c-b6fb2a38b811" />
-
-<img width="159" height="91" alt="image" src="https://github.com/user-attachments/assets/45238735-c50f-477c-9001-cde7aa6c1e9e" />
-
-
+<img width="280" height="839" alt="image" src="https://github.com/user-attachments/assets/35f63122-b63d-4678-befa-38fdde39e226" />
+<img width="146" height="194" alt="image" src="https://github.com/user-attachments/assets/16dcdee9-a59c-427e-9180-78ba40a4b62d" />
 
 ## 申論及開發報告
 
